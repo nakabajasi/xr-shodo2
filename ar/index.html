@@ -194,7 +194,7 @@
     </div>
   </div>
 
-  <script src="../js/config.js?v=20261127a"></script>
+  <script src="../js/config.js?v=20261201a"></script>
   <script type="importmap">
   {
     "imports": {
@@ -437,8 +437,16 @@
     onScreenOrient();
     window.addEventListener('orientationchange', onScreenOrient);
 
-    function onDeviceOrientation(e) {
+    let hasAbsoluteEvent = false;
+    let listenersAttached = false;
+
+    function handleOrientationEvent(e, isAbsoluteEvt) {
       if (e.alpha === null || e.beta === null || e.gamma === null) return;
+      if (isAbsoluteEvt) {
+        hasAbsoluteEvent = true;
+      } else if (hasAbsoluteEvent) {
+        return;
+      }
       orientState.hasSensor = true;
       orientState.alpha = THREE.MathUtils.degToRad(e.alpha);
       orientState.beta = THREE.MathUtils.degToRad(e.beta);
@@ -448,7 +456,16 @@
       }
     }
 
-    async function initSensors() {
+    function attachOrientationListeners() {
+      if (listenersAttached) return;
+      listenersAttached = true;
+      if ('ondeviceorientationabsolute' in window) {
+        window.addEventListener('deviceorientationabsolute', (e) => handleOrientationEvent(e, true), true);
+      }
+      window.addEventListener('deviceorientation', (e) => handleOrientationEvent(e, false), true);
+    }
+
+    async function initCameraAndGps() {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
@@ -460,17 +477,6 @@
         } catch (err) {
           console.warn('[camera]', err);
         }
-      }
-      try {
-        if (typeof DeviceOrientationEvent !== 'undefined' &&
-            typeof DeviceOrientationEvent.requestPermission === 'function') {
-          await DeviceOrientationEvent.requestPermission();
-        }
-        const evtName = ('ondeviceorientationabsolute' in window)
-          ? 'deviceorientationabsolute' : 'deviceorientation';
-        window.addEventListener(evtName, onDeviceOrientation, true);
-      } catch (err) {
-        console.warn('[orientation]', err);
       }
       startGpsWatch();
     }
@@ -578,8 +584,34 @@
       if (started) return;
       started = true;
       btnStart.disabled = true;
-      btnStart.textContent = 'カメラを起動中…';
-      await initSensors();
+      btnStart.textContent = 'センサー・カメラを起動中…';
+
+      // iOS Safari対策: 他の await を挟む前に同期スタック内で最優先にモーションセンサー許可を要求する
+      let motionPermPromise = Promise.resolve('granted');
+      if (typeof DeviceOrientationEvent !== 'undefined' &&
+          typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          motionPermPromise = DeviceOrientationEvent.requestPermission();
+        } catch (err) {
+          motionPermPromise = Promise.reject(err);
+        }
+      }
+
+      let motionGranted = false;
+      try {
+        const res = await motionPermPromise;
+        motionGranted = (res === 'granted');
+      } catch (err) {
+        console.warn('[orientation permission]', err);
+      }
+
+      if (motionGranted) {
+        attachOrientationListeners();
+      } else {
+        hudDist.textContent = 'モーションセンサー未許可（設定から許可してください）';
+      }
+
+      await initCameraAndGps();
       startScreen.classList.add('hidden');
       hud.classList.remove('hidden');
       updateModelPlacement();
