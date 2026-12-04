@@ -303,7 +303,7 @@
     <button id="kaisetsu-close" type="button" aria-label="解説を閉じる">×</button>
   </section>
 
-  <script src="../js/config.js?v=20261201a"></script>
+  <script src="../js/config.js?v=20261204a"></script>
   <script type="importmap">
   {
     "imports": {
@@ -839,11 +839,34 @@
       gpsWalkBtn.textContent = '歩くと位置が移動：ON';
       gpsWalkBtn.classList.add('is-active');
       showToast('実際の歩行（GPS）に合わせて位置が移動します', 2600);
+      let vrPendingXZ = null;
+      let vrPendingCount = 0;
       gpsWatchId = navigator.geolocation.watchPosition(
         (pos) => {
           const g = latLngToGlbXZ(pos.coords.latitude, pos.coords.longitude);
-          if (g.dist <= GEO_CFG.siteRadiusMeters) {
+          if (g.dist > GEO_CFG.siteRadiusMeters) return;
+          if (!gpsTargetXZ) {
             gpsTargetXZ = { x: g.x, z: g.z };
+            return;
+          }
+          const stepDist = Math.hypot(g.x - gpsTargetXZ.x, g.z - gpsTargetXZ.z);
+          if (stepDist < 2.0) {
+            vrPendingXZ = null;
+            vrPendingCount = 0;
+            gpsTargetXZ = { x: g.x, z: g.z };
+          } else {
+            if (vrPendingXZ && Math.hypot(g.x - vrPendingXZ.x, g.z - vrPendingXZ.z) < 2.0) {
+              vrPendingCount += 1;
+              vrPendingXZ = { x: g.x, z: g.z };
+            } else {
+              vrPendingCount = 1;
+              vrPendingXZ = { x: g.x, z: g.z };
+            }
+            if (vrPendingCount >= 2) {
+              gpsTargetXZ = { x: g.x, z: g.z };
+              vrPendingXZ = null;
+              vrPendingCount = 0;
+            }
           }
         },
         () => {},

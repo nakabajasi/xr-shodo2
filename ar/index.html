@@ -194,7 +194,7 @@
     </div>
   </div>
 
-  <script src="../js/config.js?v=20261201a"></script>
+  <script src="../js/config.js?v=20261204a"></script>
   <script type="importmap">
   {
     "imports": {
@@ -216,10 +216,20 @@
     const FAR_THRESHOLD_M = 200;
 
     const currentBuilding = BUILDINGS.find(b => b.id === params.get('building')) || BUILDINGS[0];
+    const GPS_JUMP_THRESHOLD_M = 2.0;   // 2.0m以上の単発ブレをフィルタリング
+    const GPS_CONFIRM_COUNT = 2;        // 同じエリアで2回連続測位されたら実移動として追従
+    const GPS_SMOOTH_LAMBDA = 2.2;      // 毎フレームの指数スムージング係数
+
     let started = false;
     let demoMode = false;
     let userCoords = null;
+    let pendingJumpCoords = null;
+    let pendingJumpCount = 0;
+    let forceNextGpsSnap = true;
     let gpsWatchId = null;
+
+    const targetModelPos = new THREE.Vector3(0, 0, -20);
+    let lastAnimTime = performance.now();
 
     // オブジェクト中心回転オフセット（スワイプで建物を中心軸まわりに回転）
     let modelUserYaw = 0;
@@ -373,14 +383,15 @@
       return dirs[Math.round(deg / 45) % 8];
     }
 
-    function updateModelPlacement() {
+    function updateModelPlacement(snapImmediate = false) {
       if (!currentBuilding) return;
       if (demoMode) {
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
         fwd.y = 0;
         if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
         fwd.normalize();
-        modelPivot.position.set(fwd.x * 18, 0, fwd.z * 18);
+        targetModelPos.set(fwd.x * 18, 0, fwd.z * 18);
+        modelPivot.position.copy(targetModelPos);
         hudDist.textContent = 'お試し表示（正面 約18m）';
         farBanner.classList.add('hidden');
         btnToggleDemo.classList.remove('hidden');
@@ -389,7 +400,8 @@
 
       btnToggleDemo.classList.add('hidden');
       if (!userCoords) {
-        modelPivot.position.set(0, 0, -20);
+        targetModelPos.set(0, 0, -20);
+        if (snapImmediate) modelPivot.position.copy(targetModelPos);
         hudDist.textContent = 'GPS測位中…';
         return;
       }
@@ -404,13 +416,61 @@
         farBannerText.textContent = `${currentBuilding.name}から約${km}離れています。現地以外でもお試し表示で実物大を確認できます。`;
         farBanner.classList.remove('hidden');
         const scale = 80 / rel.dist;
-        modelPivot.position.set(rel.east * scale, 0, rel.south * scale);
+        targetModelPos.set(rel.east * scale, 0, rel.south * scale);
       } else {
         farBanner.classList.add('hidden');
         hudDist.textContent = `${dirLabel}へ 約${distRound}m`;
         const minDist = 4;
         const factor = rel.dist > 0.1 && rel.dist < minDist ? (minDist / rel.dist) : 1;
-        modelPivot.position.set(rel.east * factor, 0, rel.south * factor);
+        targetModelPos.set(rel.east * factor, 0, rel.south * factor);
+      }
+      if (snapImmediate) {
+        modelPivot.position.copy(targetModelPos);
+      }
+    }
+
+    function handleIncomingGps(lat, lng) {
+      // 初回または「位置更新」ボタン押下時はフィルタをリセットして即反映
+      if (forceNextGpsSnap || !userCoords) {
+        forceNextGpsSnap = false;
+        userCoords = { lat, lng };
+        pendingJumpCoords = null;
+        pendingJumpCount = 0;
+        updateModelPlacement(true);
+        return;
+      }
+
+      const moveDist = relativeEastSouth(userCoords.lat, userCoords.lng, lat, lng).dist;
+
+      if (moveDist < GPS_JUMP_THRESHOLD_M) {
+        // 2.0m未満の細かい移動：目標位置を更新して毎フレーム滑らかに補間
+        pendingJumpCoords = null;
+        pendingJumpCount = 0;
+        userCoords = { lat, lng };
+        updateModelPlacement(false);
+        return;
+      }
+
+      // 2.0m以上の大きな変動：単発ブレを無視し、同じエリアで連続一致した場合のみ実移動として追従
+      if (pendingJumpCoords) {
+        const candDist = relativeEastSouth(pendingJumpCoords.lat, pendingJumpCoords.lng, lat, lng).dist;
+        if (candDist < GPS_JUMP_THRESHOLD_M) {
+          pendingJumpCount += 1;
+          pendingJumpCoords = { lat, lng };
+        } else {
+          pendingJumpCount = 1;
+          pendingJumpCoords = { lat, lng };
+        }
+      } else {
+        pendingJumpCount = 1;
+        pendingJumpCoords = { lat, lng };
+      }
+
+      if (pendingJumpCount >= GPS_CONFIRM_COUNT) {
+        userCoords = { lat, lng };
+        pendingJumpCoords = null;
+        pendingJumpCount = 0;
+        updateModelPlacement(false);
       }
     }
 
@@ -486,8 +546,7 @@
       if (gpsWatchId !== null) navigator.geolocation.clearWatch(gpsWatchId);
       gpsWatchId = navigator.geolocation.watchPosition(
         (pos) => {
-          userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          updateModelPlacement();
+          handleIncomingGps(pos.coords.latitude, pos.coords.longitude);
         },
         () => {
           if (!userCoords) hudDist.textContent = '位置情報を取得できません';
@@ -522,15 +581,18 @@
     });
     document.getElementById('btn-refresh-gps').addEventListener('click', () => {
       hudDist.textContent = '位置を再取得中…';
+      forceNextGpsSnap = true;
+      pendingJumpCoords = null;
+      pendingJumpCount = 0;
       startGpsWatch();
     });
     btnDemoPlace.addEventListener('click', () => {
       demoMode = true;
-      updateModelPlacement();
+      updateModelPlacement(true);
     });
     btnToggleDemo.addEventListener('click', () => {
       demoMode = false;
-      updateModelPlacement();
+      updateModelPlacement(true);
     });
 
     // レンダリングループ
@@ -539,6 +601,16 @@
     const _camRight = new THREE.Vector3();
 
     function animate() {
+      const now = performance.now();
+      const dt = Math.min(0.1, Math.max(0.001, (now - lastAnimTime) / 1000));
+      lastAnimTime = now;
+
+      // 目標位置へ毎フレーム滑らかにスムージング補間
+      if (!demoMode) {
+        const smoothAlpha = 1 - Math.exp(-GPS_SMOOTH_LAMBDA * dt);
+        modelPivot.position.lerp(targetModelPos, smoothAlpha);
+      }
+
       if (orientState.hasSensor && orientState.alpha !== null) {
         _euler.set(orientState.beta, orientState.alpha, -orientState.gamma, 'YXZ');
         camera.quaternion.setFromEuler(_euler);
@@ -614,7 +686,8 @@
       await initCameraAndGps();
       startScreen.classList.add('hidden');
       hud.classList.remove('hidden');
-      updateModelPlacement();
+      updateModelPlacement(true);
+      lastAnimTime = performance.now();
       animate();
     });
 
