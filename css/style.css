@@ -1791,3 +1791,216 @@ body.font-large .viewer-gps-ar-btn {
 body.font-large .viewer-gps-ar-note {
   font-size: 14px;
 }
+
+/* ==========================================================================
+   Menu Screen Renewal (Full-Scale Impact, Tactile Depth, A11y)
+   ========================================================================== */
+#view-home .view-scroll {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  overscroll-behavior: contain;
+}
+
+#view-home .home-hero {
+  padding: 8px 14px 6px;
+  min-height: 98px;
+  gap: 10px;
+}
+
+#view-home .home-hero-char {
+  width: 74px;
+}
+
+#view-home .home-hero-char img {
+  width: 74px;
+  height: 74px;
+  border: 2.5px solid rgba(235, 210, 154, 0.9);
+  box-shadow: 0 6px 16px rgba(15, 20, 32, 0.28);
+}
+
+#view-home .home-speech-wrap {
+  min-height: 88px;
+  padding: 8px 12px 6px;
+  border-radius: 12px;
+  background: rgba(253, 251, 246, 0.97);
+  box-shadow: 0 6px 18px rgba(18, 24, 38, 0.16), 0 1px 3px rgba(18, 24, 38, 0.08);
+}
+
+#view-home .home-speech-name {
+  font-size: 11.5px;
+  color: #3a3f4d;
+  white-space: nowrap;
+}
+
+#view-home .home-speech-text {
+  font-size: 12.6px;
+  line-height: 1.44;
+  color: #111111;
+}
+
+#view-home .speech-nav-btn {
+  min-width: 36px;
+  min-height: 30px;
+  border-radius: 8px;
+  touch-action: manipulation;
+  transition: background-color 0.16s ease, opacity 0.16s ease;
+}
+
+#view-home .speech-nav-btn:hover:not(:disabled) {
+  background-color: rgba(34, 52, 94, 0.08);
+}
+
+#view-home .speech-nav-btn:focus-visible {
+  outline: 2.5px solid var(--accent-gold);
+  outline-offset: 1px;
+}
+
+/* Remove the 0.8x shrink so all 4 menu tiles command full visual impact */
+.home-menu-list {
+  padding: 6px 14px 12px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.home-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-width: 396px;
+  margin: 0 auto;
+}
+
+.home-menu-grid > .square-banner,
+.home-menu-grid > .otanoshimi-wrap {
+  transform: none;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+}
+
+.square-banner {
+  border-radius: 16px;
+  overflow: hidden;
+  touch-action: manipulation;
+  box-shadow: 0 10px 22px rgba(16, 22, 36, 0.24), 0 3px 8px rgba(16, 22, 36, 0.14);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.square-banner img {
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  object-fit: cover;
+  display: block;
+}
+
+@media (hover: hover) {
+  .home-menu-grid > .square-banner:hover:not(:disabled),
+  .otanoshimi-wrap > .square-banner:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 28px rgba(16, 22, 36, 0.30), 0 4px 10px rgba(16, 22, 36, 0.16);
+    filter: brightness(1.04);
+  }
+}
+
+.home-menu-grid > .square-banner:active:not(:disabled),
+.otanoshimi-wrap > .square-banner:active:not(:disabled) {
+  transform: scale(0.97);
+  box-shadow: 0 4px 10px rgba(16, 22, 36, 0.22);
+}
+
+.square-banner:focus-visible {
+  outline: 3px solid var(--accent-gold);
+  outline-offset: 3px;
+}
+
+.otanoshimi-wrap > .square-banner.is-locked {
+  box-shadow: 0 6px 14px rgba(16, 22, 36, 0.16);
+}
+
+.otanoshimi-stamp-overlay {
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.96);
+  border: 1.5px solid var(--accent-red);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--accent-red);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
+}
+
+/* Bottom nav active indicator & touch polish */
+.bottom-nav {
+  box-shadow: 0 -4px 16px rgba(18, 24, 38, 0.08);
+}
+
+.nav-tab {
+  position: relative;
+  min-height: 44px;
+  touch-action: manipulation;
+  white-space: nowrap;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.nav-tab.is-active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--accent);
+}
+
+.nav-tab:focus-visible {
+  outline: 2.5px solid var(--accent-gold);
+  outline-offset: -3px;
+}
+
+/* Compact viewport tuning (e.g. 375x667 iPhone SE) to guarantee zero scroll */
+@media (max-height: 700px) {
+  #view-home .home-hero {
+    padding: 6px 12px 4px;
+    min-height: 88px;
+  }
+  #view-home .home-hero-char,
+  #view-home .home-hero-char img {
+    width: 66px;
+    height: 66px;
+  }
+  #view-home .home-speech-wrap {
+    min-height: 78px;
+    padding: 6px 10px 4px;
+  }
+  #view-home .home-speech-text {
+    font-size: 12px;
+    line-height: 1.38;
+  }
+  .home-menu-list {
+    padding: 4px 16px 8px;
+  }
+  .home-menu-grid {
+    gap: 10px;
+    max-width: 344px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .square-banner,
+  .banner-btn,
+  .nav-tab,
+  .speech-nav-btn,
+  #splash-screen {
+    transition: none !important;
+    animation: none !important;
+  }
+}

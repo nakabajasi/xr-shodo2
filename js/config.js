@@ -52,8 +52,8 @@ window.XR_CONFIG = {
     usdz: "./assets/models/gunji.usdz",
     triggerImg: "./assets/images/character/gunji.png",
     cameraIcon: "./assets/images/icons/icon_camera_ar.svg",
-    bannerLocked: "./assets/images/banners/banner_bonus_locked.svg",
-    bannerUnlocked: "./assets/images/banners/banner_bonus.svg",
+    bannerLocked: "./assets/images/banners/banner_bonus_locked.svg?v=20261205a",
+    bannerUnlocked: "./assets/images/banners/banner_bonus.svg?v=20261205a",
     description: "郡司キャラクターをタップすると、ARが起動します。現実空間に郡司を呼び出して記念撮影をお楽しみください！"
   },
   buildings: [
